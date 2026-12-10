@@ -5,20 +5,20 @@
 <title>Крестики-нолики онлайн</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  :root { --cell: min(24vw, 110px); }
+  :root { --cell: min(63px, 24vw); } /* ~5 см на десктопе, сжатие на телефоне */
   * { box-sizing: border-box; margin: 0; font-family: system-ui, sans-serif; }
+  html, body { height: 100%; }
   body {
-    min-height: 100vh;
     display: flex; flex-direction: column; align-items: center;
     background: linear-gradient(135deg, #1a1a2e, #16213e);
-    color: #eee; gap: 14px; padding: 16px 16px 200px;
+    color: #eee; gap: 14px; padding: 14px;
   }
   h1 { font-size: 1.4em; }
   .status { min-height: 1.5em; font-size: 1.1em; text-align: center; }
   #playersLine { font-size: .9em; opacity: .85; min-height: 1.2em; text-align: center; }
   .board {
     display: grid; grid-template-columns: repeat(3, var(--cell)); grid-auto-rows: var(--cell);
-    gap: 6px; border: 2px solid #e94560; border-radius: 12px; padding: 6px;
+    gap: 5px; border: 2px solid #e94560; border-radius: 12px; padding: 5px;
   }
   .cell {
     background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.15);
@@ -53,6 +53,14 @@
   }
   .pick-symbol button.selected { background: #e94560; transform: scale(1.08); }
 
+  /* --- игровая сетка --- */
+  #gameWrap {
+    flex: 1; width: 100%; max-width: 1000px; min-height: 0;
+    display: grid; grid-template-columns: auto 1fr; gap: 16px;
+    align-items: stretch;
+  }
+  #leftCol { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
   /* --- панель рисования --- */
   #doodleBox {
     border: 2px solid rgba(255,255,255,.2);
@@ -64,13 +72,14 @@
   #penColor { width: 32px; height: 32px; border: none; border-radius: 8px; cursor: pointer; }
   #doodleTools span { font-size: .8em; color: #aaa; }
 
-  /* --- чат --- */
+  /* --- чат: вся правая колонка до конца экрана --- */
   .chat-container {
-    display: flex; flex-direction: column; height: 480px;
+    display: flex; flex-direction: column;
+    height: 100%; min-height: 320px;
     border: 1px solid rgba(255,255,255,.15); border-radius: 12px;
-    background: rgba(255,255,255,.04);
+    background: rgba(255,255,255,.04); overflow: hidden;
   }
-  .chat-messages { flex: 1; padding: 12px; overflow-y: auto; min-height: 150px;
+  .chat-messages { flex: 1; padding: 12px; overflow-y: auto;
     display: flex; flex-direction: column; gap: 6px; }
   .msg { padding: 6px 10px; border-radius: 8px; font-size: .9em; max-width: 85%; word-break: break-word; }
   .msg .nick { font-weight: 700; margin-right: 6px; }
@@ -81,15 +90,10 @@
     background: rgba(255,255,255,.06); color: #eee; outline: none; }
   .chat-input button { background: #4ade80; color: #10231a; padding: 8px 16px; }
 
-  /* --- кошка: картинка + видео-анимации --- */
-  #catWrap { position: fixed; bottom: 20px; left: 20px; z-index: 10; }
-  #cat {
-    width: 170px; height: auto; display: block;
-    cursor: pointer; user-select: none;
-  }
-  #catVideo {
-    width: 170px; height: auto; display: none;
-    border-radius: 12px;
+  /* --- телефон: одна колонка --- */
+  @media (max-width: 640px) {
+    #gameWrap { grid-template-columns: 1fr; }
+    .chat-container { height: auto; min-height: 260px; flex: 1; }
   }
 </style>
 </head>
@@ -107,45 +111,40 @@
   </div>
 
   <!-- игра: слева доска и рисование, справа чат -->
-  <div id="game" style="display:none; width:100%; max-width:1000px;">
-    <div style="display:grid; grid-template-columns:1fr 320px; gap:16px; align-items:start;">
+  <div id="gameWrap" style="display:none;">
+    <div id="leftCol">
+      <button onclick="newGame()">Новая игра</button>
+      <div id="playersLine"></div>
+      <div class="status" id="status">Подключение…</div>
+      <div class="board" id="board"></div>
 
-      <!-- ЛЕВАЯ колонка -->
-      <div style="display:flex; flex-direction:column; gap:14px; align-items:center;">
-        <div id="playersLine"></div>
-        <div class="status" id="status">Подключение…</div>
-        <div class="board" id="board"></div>
-        <button onclick="newGame()">Новая игра</button>
-
-        <div id="doodleBox" style="width:100%; max-width:520px;">
-          <canvas id="doodleCanvas" width="500" height="260"></canvas>
-          <div id="doodleTools">
-            <input type="color" id="penColor" value="#4ade80" title="Цвет карандаша">
-            <button onclick="clearDoodle()">Стереть всё</button>
-            <span>Рисуют все вместе</span>
-          </div>
-        </div>
-
-        <div id="link"></div>
-      </div>
-
-      <!-- ПРАВАЯ колонка: чат -->
-      <div class="chat-container">
-        <div class="chat-messages" id="chatMessages"></div>
-        <div class="chat-input">
-          <input type="text" id="chatInput" placeholder="Сообщение…" maxlength="200">
-          <button onclick="sendChat()">Отправить</button>
+      <!-- общая панель рисования — сразу под доской -->
+      <div id="doodleBox" style="width:100%; max-width:220px;">
+        <canvas id="doodleCanvas" width="220" height="160"></canvas>
+        <div id="doodleTools">
+          <input type="color" id="penColor" value="#4ade80" title="Цвет карандаша">
+          <button onclick="clearDoodle()">Стереть</button>
         </div>
       </div>
 
+      <div id="link"></div>
+    </div>
+
+    <!-- чат: вся правая часть -->
+    <div class="chat-container">
+      <div class="chat-messages" id="chatMessages"></div>
+      <div class="chat-input">
+        <input type="text" id="chatInput" placeholder="Сообщение…" maxlength="200">
+        <button onclick="sendChat()">Отправить</button>
+      </div>
     </div>
   </div>
 
-  <!-- кошка: картинка + видео-анимации -->
-  <div id="catWrap">
-    <img id="cat" src="0.jpeg" alt="Кошка">
-    <video id="catVideo" playsinline></video>
-  </div>
+  <!-- кошка: пиксельный мейн-кун -->
+  <iframe id="catFrame" src="maine_coon_pixel_companion.html" title="Кошка"
+          style="position:fixed; bottom:16px; left:16px; width:210px; height:180px;
+                 border:none; border-radius:16px; z-index:10; overflow:hidden;">
+  </iframe>
 
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
@@ -200,7 +199,7 @@ document.getElementById("playBtn").onclick = () => {
   myNick = nick || "Игрок";
   localStorage.setItem("nick", myNick);
   document.getElementById("setup").style.display = "none";
-  document.getElementById("game").style.display = "block";
+  document.getElementById("gameWrap").style.display = "grid";
   join();
 };
 
@@ -309,12 +308,12 @@ function onState(snap) {
     statusEl.textContent = "Ход соперника…";
   }
 
-  // общая панель рисования
+  // общая панель рисования: сохранённые штрихи + живые линии
   const d = g.doodle || {};
-  const ctx = canvas.getContext("2d");
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  toList(d.strokes).forEach(s => drawStroke(ctx, s));
-  toList(d.live).forEach(s => drawStroke(ctx, s));
+  const dctx = canvas.getContext("2d");
+  dctx.clearRect(0, 0, canvas.width, canvas.height);
+  toList(d.strokes).forEach(s => drawStroke(dctx, s));
+  toList(d.live).forEach(s => drawStroke(dctx, s));
 
   // чат
   const chatEl = document.getElementById("chatMessages");
@@ -465,38 +464,6 @@ function sendChat() {
 document.getElementById("chatInput").addEventListener("keydown", e => {
   if (e.key === "Enter") sendChat();
 });
-
-/* ---------- кошка: клики запускают видео ---------- */
-const catImg = document.getElementById("cat");
-const catVideo = document.getElementById("catVideo");
-let petCount = 0;
-
-catImg.addEventListener("click", () => {
-  petCount++;
-  // до трёх кликов включительно — 1.mp4, начиная с четвёртого — 2.mp4
-  playCat(petCount > 3 ? "2.mp4" : "1.mp4");
-  if (petCount > 3) petCount = 0; // после «злой» анимации счёт начинается заново
-});
-
-function playCat(src) {
-  catImg.style.display = "none";
-  catVideo.src = src;
-  catVideo.style.display = "block";
-  catVideo.play().catch(() => {
-    // если браузер запретил автозапуск — вернём картинку
-    endCatVideo();
-  });
-}
-
-function endCatVideo() {
-  catVideo.pause();
-  catVideo.removeAttribute("src");
-  catVideo.load();
-  catVideo.style.display = "none";
-  catImg.style.display = "block";
-}
-
-catVideo.addEventListener("ended", endCatVideo);
 </script>
 </body>
 </html>
